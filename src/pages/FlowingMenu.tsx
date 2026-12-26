@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { gsap } from 'gsap';
 import './FlowingMenu.css';
+import { useMediaQuery } from '@/hooks/use-media-query';
 
 interface SkillItem {
   name: string;
@@ -16,6 +17,15 @@ interface MenuItemData {
 const FlowingMenu: React.FC<{ items: MenuItemData[], speed?: number, marqueeBgColor?: string }> = ({
   items, speed = 10, marqueeBgColor = "#000"
 }) => {
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  if (reducedMotion) {
+    return <div className="divide-y divide-black/20 px-6 md:px-16">
+      {items.map(group => <div key={group.text} className="py-4">
+        <h3 className="font-sans font-bold">{group.text}</h3>
+        <p>{group.items.map(skill => skill.name).join(" · ")}</p>
+      </div>)}
+    </div>;
+  }
   return (
     <nav className="menu">
       {items.map((item, idx) => (
@@ -36,34 +46,44 @@ const MenuItem: React.FC<MenuItemData & { speed: number; marqueeBgColor: string;
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    const calculate = () => {
-      if (!marqueeInnerRef.current) return;
-      const part = marqueeInnerRef.current.querySelector('.marquee__part') as HTMLElement;
-      if (part) {
-        setRepetitions(Math.ceil(window.innerWidth / part.offsetWidth) + 2);
-      }
+    const inner = marqueeInnerRef.current;
+    const row = itemRef.current;
+    const part = inner?.querySelector<HTMLElement>('.marquee__part');
+    if (!row || !part) return;
+    let tween: gsap.core.Tween;
+    let inView = false;
+    const sync = () => {
+      const hovered = window.matchMedia('(hover: hover)').matches && row.matches(':hover');
+      tween?.paused(!inView || (!isOpen && !hovered));
     };
-    calculate();
-    window.addEventListener('resize', calculate);
-    return () => window.removeEventListener('resize', calculate);
-  }, [items]);
-
-  useEffect(() => {
-    if (!marqueeInnerRef.current) return;
-    const part = marqueeInnerRef.current.querySelector('.marquee__part') as HTMLElement;
-    if (!part) return;
-
-    const ctx = gsap.context(() => {
-      gsap.to(marqueeInnerRef.current, {
-        x: -(part.offsetWidth), 
-        duration: (part.offsetWidth / 200) * speed,
-        ease: 'none',
-        repeat: -1
-      });
-    }, marqueeInnerRef);
-
-    return () => ctx.revert();
-  }, [items, repetitions, speed]);
+    const measure = () => {
+      const width = part.offsetWidth;
+      if (!width) return;
+      setRepetitions(Math.ceil(row.clientWidth / width) + 2);
+      tween?.kill();
+      tween = gsap.fromTo(inner, { x: 0 }, { x: -width, duration: width * speed / 200, ease: 'none', repeat: -1, paused: true });
+      sync();
+    };
+    let frame = 0;
+    const sizes = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    sizes.observe(part);
+    sizes.observe(row);
+    const visibility = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; sync(); });
+    visibility.observe(row);
+    row.addEventListener('pointerenter', sync);
+    row.addEventListener('pointerleave', sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      visibility.disconnect();
+      tween?.kill();
+      row.removeEventListener('pointerenter', sync);
+      row.removeEventListener('pointerleave', sync);
+    };
+  }, [items, isOpen, speed]);
 
   // 1. Handle clicking the TEXT (Opens the menu)
   const handleTextClick = (e: React.MouseEvent) => {
@@ -115,10 +135,10 @@ const MenuItem: React.FC<MenuItemData & { speed: number; marqueeBgColor: string;
       >
         <div className="marquee__inner" ref={marqueeInnerRef}>
           {[...Array(repetitions)].map((_, i) => (
-            <div className="marquee__part" key={i}>
+            <div className="marquee__part" key={i} aria-hidden={i > 0}>
               {items.map((skill, idx) => (
                 <div key={idx} className="marquee__icon-box">
-                  <img src={skill.url} alt={skill.name} className="marquee__icon" />
+                  <img src={skill.url} alt="" width={40} height={40} className="marquee__icon" />
                   <span className="marquee__text">{skill.name}</span>
                 </div>
               ))}

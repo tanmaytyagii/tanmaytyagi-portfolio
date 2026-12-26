@@ -22,7 +22,7 @@ const StarBorder = <T extends React.ElementType = 'button'>({
   return (
     <Component
       className={`star-border-container ${className}`}
-      {...(rest as any)}
+      {...rest}
     >
       <div
         className="border-gradient-full"

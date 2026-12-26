@@ -1,10 +1,12 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { motion, useSpring, useMotionValue, useScroll, useTransform } from "framer-motion";
 import { CodeXml, Github, Linkedin, Mail, X } from "lucide-react";
 
 // Components
 import About from "./About";
-import SplashCursor from "@/components/SplashCursor";
+import SkillsPhilosophy from "./SkillsPhilosophy";
+import { useMediaQuery } from "@/hooks/use-media-query";
+
 import SelectedWorks from "./SelectedWorks";
 import VectorBridge from "./VectorBridge";
 import Footer from "./Footer";
@@ -12,6 +14,8 @@ import Contact from "./Contact";
 import Testimonial from "./Testimonial";
 import Navigation from "@/components/Navigation";
 import { primaryLinks, profile } from "@/lib/portfolio";
+
+const SplashCursor = lazy(() => import("@/components/SplashCursor"));
 
 // --- Cursor Follower ---
 const CursorFollower = () => {
@@ -154,11 +158,44 @@ const MobileSocialStrip = () => {
 };
 
 const Index = () => {
+  const desktopCursor = useMediaQuery("(min-width: 1024px) and (prefers-reduced-motion: no-preference)");
+  const staticLayout = useMediaQuery("(prefers-reduced-motion: reduce), (max-height: 540px)");
   const footerContainerRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: footerContainerRef,
     offset: ["start end", "end end"]
   });
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+
+    // Anchor positions move as the scroll stack measures its images and fonts.
+    let active = true;
+    let frame = 0;
+    const align = () => {
+      if (active && window.location.hash === hash) target.scrollIntoView({ behavior: "instant" });
+    };
+    const observer = new ResizeObserver(align);
+    const events = ["wheel", "pointerdown", "keydown", "touchstart", "hashchange", "pagehide"];
+    const stop = () => {
+      active = false;
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      events.forEach(event => window.removeEventListener(event, stop));
+    };
+    observer.observe(document.body);
+    events.forEach(event => window.addEventListener(event, stop, { passive: true }));
+    align();
+    document.fonts.ready.then(() => {
+      if (!active) return;
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => { align(); stop(); });
+      });
+    });
+    return stop;
+  }, []);
 
   // Create parallax effect: Footer starts higher up and moves to normal position as we scroll into it
   const footerY = useTransform(scrollYProgress, [0, 1], ["-50%", "0%"]);
@@ -166,20 +203,20 @@ const Index = () => {
   return (
     <div className="min-h-screen relative bg-black selection:bg-white selection:text-black">
       <BrandLogo />
-      <CursorFollower />
+      {desktopCursor && <CursorFollower />}
       <Navigation />
 
       {/* Fixed background About section */}
-      <div className="fixed inset-0 z-0 bg-white text-black">
+      {!staticLayout && <div className="fixed inset-0 z-0 bg-white text-black">
         <About />
-      </div>
+      </div>}
 
       {/* Hero */}
       <section className="relative h-screen bg-black flex flex-col px-6 py-12 md:px-16 md:py-16 z-20 overflow-hidden">
         <LocationBadge />
         <SocialStrip />
         <SpinningCTA />
-        <div className="hidden lg:block"><SplashCursor /></div>
+        {desktopCursor && <Suspense fallback={null}><SplashCursor /></Suspense>}
 
         {/* Mobile Midpoint Buffer: 80px total height from top to clear hamburger (Hamburger at 24px + 56px height) */}
         <div className="h-[32px] w-full md:hidden" /> {/* py-12 (48px) + 32px = 80px */}
@@ -228,14 +265,14 @@ const Index = () => {
 
       {/* Content stack */}
       <div className="relative z-20 w-full bg-transparent">
-        <div id="about" className="h-screen w-full pointer-events-none" />
+        {staticLayout ? <div id="about"><About /></div> : <div id="about" className="h-screen w-full pointer-events-none" />}
 
         <div id="work" className="bg-black text-white relative z-20">
-          <SelectedWorks />
+          <SelectedWorks staticLayout={staticLayout} />
         </div>
 
         <div className="bg-white text-black relative z-20">
-          <VectorBridge />
+          {staticLayout ? <div id="philosophy"><SkillsPhilosophy /></div> : <VectorBridge />}
         </div>
 
         <div className="bg-black text-white relative z-20">
@@ -250,7 +287,7 @@ const Index = () => {
 
       {/* Parallax Footer Reveal Stack */}
       <div ref={footerContainerRef} className="relative z-0 h-screen w-full overflow-hidden bg-black text-white">
-        <motion.div style={{ y: footerY }} className="h-full w-full">
+        <motion.div style={{ y: staticLayout ? 0 : footerY }} className="h-full w-full">
           <Footer />
         </motion.div>
       </div>

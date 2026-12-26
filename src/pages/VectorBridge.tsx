@@ -24,13 +24,88 @@ const VectorBridge = () => {
     const svgContainerRef = useRef<HTMLDivElement>(null);
 
     const sectionTopRef = useRef(0);
+    const previousOffset = useRef<number>(NaN);
     const totalLineLenRef = useRef(0);
-    const rafRef = useRef<number>(0);
-    const [ready, setReady] = useState(false);
+
     const [isMobile, setIsMobile] = useState(false);
 
     const RECT_W = 340;
     const RECT_H = 220;
+
+    const draw = useCallback((scroll: number) => {
+        const line = bridgeLineRef.current;
+        const box = portalRectRef.current;
+        const inner = portalInnerRef.current;
+        const svgCont = svgContainerRef.current;
+        const totalLen = totalLineLenRef.current;
+
+        if (!box || !inner) return;
+
+        const vh = window.innerHeight;
+        const vw = window.innerWidth;
+        const localScroll = Math.max(-vh, Math.min(scroll - sectionTopRef.current, 1.2 * vh));
+        if (localScroll === previousOffset.current) return;
+        previousOffset.current = localScroll;
+
+        // Handle Bridge Line
+        if (line && svgCont && totalLen > 0) {
+            const drawProgress = Math.min(Math.max((localScroll + vh) / vh, 0), 1);
+            line.style.strokeDasharray = `${totalLen}`;
+            line.style.strokeDashoffset = `${(totalLen - (drawProgress * totalLen)).toFixed(1)}`;
+        }
+
+        if (localScroll < -vh * 0.35) {
+            box.style.visibility = 'hidden';
+            box.style.opacity = '0';
+        } else {
+            box.style.visibility = 'visible';
+            box.style.opacity = '1';
+        }
+
+        if (localScroll <= 0) {
+            box.style.position = 'absolute';
+            box.style.top = '50vh';
+            box.style.transform = `translate3d(0, 0, 0) scale(1)`;
+            if (svgCont) {
+                svgCont.style.position = 'absolute';
+                svgCont.style.top = '0';
+            }
+            inner.style.transform = `scale(1)`;
+            box.style.overflow = 'hidden';
+        } else {
+            const expansionRunway = vh * 1.2;
+            const expansionProgress = Math.min(Math.max(localScroll / expansionRunway, 0), 1);
+
+            if (expansionProgress < 1) {
+                box.style.position = 'fixed';
+                box.style.top = '50%';
+                if (svgCont) {
+                    svgCont.style.position = 'fixed';
+                    svgCont.style.top = '0';
+                }
+                box.style.overflow = 'hidden';
+            } else {
+                box.style.position = 'absolute';
+                box.style.top = `${expansionRunway + vh / 2}px`;
+                if (svgCont) {
+                    svgCont.style.position = 'absolute';
+                    svgCont.style.top = `${expansionRunway}px`;
+                }
+                box.style.overflow = 'visible';
+            }
+
+            const e = ease(expansionProgress);
+            const scaleX = 1 + e * (vw / RECT_W - 1);
+            const scaleY = 1 + e * (vh / RECT_H - 1);
+
+            box.style.transform = `translate3d(0, 0, 0) scale(${scaleX.toFixed(4)}, ${scaleY.toFixed(4)})`;
+            inner.style.transform = `scale(${(1 / scaleX).toFixed(4)}, ${(1 / scaleY).toFixed(4)})`;
+
+            const bOpacity = Math.max(0, 1 - e / 0.5);
+            box.style.borderWidth = bOpacity < 0.01 ? '0px' : '2px';
+            box.style.borderColor = `rgba(0,0,0,${bOpacity.toFixed(3)})`;
+        }
+    }, []);
 
     const measure = useCallback(() => {
         const mobile = window.innerWidth < 1024;
@@ -65,7 +140,7 @@ const VectorBridge = () => {
             try {
                 const len = bridgeLineRef.current.getTotalLength();
                 if (len > 0) totalLineLenRef.current = len;
-            } catch (_) { }
+            } catch { totalLineLenRef.current = 0; }
         }
 
         if (portalInnerRef.current && sectionRef.current) {
@@ -74,94 +149,30 @@ const VectorBridge = () => {
             sectionRef.current.style.height = `${totalRequiredHeight}px`;
             sectionRef.current.style.minHeight = `${totalRequiredHeight}px`;
         }
-        setReady(true);
-    }, []);
+        previousOffset.current = NaN;
+        draw(window.scrollY);
+    }, [draw]);
 
     useEffect(() => {
-        requestAnimationFrame(() => { measure(); setTimeout(measure, 150); });
+        let frame = 0;
+        const observer = new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(measure);
+        });
+        observer.observe(document.body);
+        if (portalInnerRef.current?.firstElementChild?.firstElementChild) {
+            observer.observe(portalInnerRef.current.firstElementChild.firstElementChild);
+        }
+        measure();
         window.addEventListener('resize', measure, { passive: true });
         return () => {
+            cancelAnimationFrame(frame);
+            observer.disconnect();
             window.removeEventListener('resize', measure);
-            cancelAnimationFrame(rafRef.current);
         };
     }, [measure]);
 
-    useLenis(({ scroll }) => {
-        if (!ready) return;
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = requestAnimationFrame(() => {
-            const line = bridgeLineRef.current;
-            const box = portalRectRef.current;
-            const inner = portalInnerRef.current;
-            const svgCont = svgContainerRef.current;
-            const totalLen = totalLineLenRef.current;
-
-            if (!box || !inner) return;
-
-            const vh = window.innerHeight;
-            const vw = window.innerWidth;
-            const localScroll = scroll - sectionTopRef.current;
-
-            // Handle Bridge Line
-            if (line && svgCont && totalLen > 0) {
-                const drawProgress = Math.min(Math.max((localScroll + vh) / vh, 0), 1);
-                line.style.strokeDasharray = `${totalLen}`;
-                line.style.strokeDashoffset = `${(totalLen - (drawProgress * totalLen)).toFixed(1)}`;
-            }
-
-            if (localScroll < -vh * 0.35) {
-                box.style.visibility = 'hidden';
-                box.style.opacity = '0';
-            } else {
-                box.style.visibility = 'visible';
-                box.style.opacity = '1';
-            }
-
-            if (localScroll <= 0) {
-                box.style.position = 'absolute';
-                box.style.top = '50vh';
-                box.style.transform = `translate3d(0, 0, 0) scale(1)`;
-                if (svgCont) {
-                    svgCont.style.position = 'absolute';
-                    svgCont.style.top = '0';
-                }
-                inner.style.transform = `scale(1)`;
-                box.style.overflow = 'hidden';
-            } else {
-                const expansionRunway = vh * 1.2;
-                const expansionProgress = Math.min(Math.max(localScroll / expansionRunway, 0), 1);
-
-                if (expansionProgress < 1) {
-                    box.style.position = 'fixed';
-                    box.style.top = '50%';
-                    if (svgCont) {
-                        svgCont.style.position = 'fixed';
-                        svgCont.style.top = '0';
-                    }
-                    box.style.overflow = 'hidden';
-                } else {
-                    box.style.position = 'absolute';
-                    box.style.top = `${expansionRunway + vh / 2}px`;
-                    if (svgCont) {
-                        svgCont.style.position = 'absolute';
-                        svgCont.style.top = `${expansionRunway}px`;
-                    }
-                    box.style.overflow = 'visible';
-                }
-
-                const e = ease(expansionProgress);
-                const scaleX = 1 + e * (vw / RECT_W - 1);
-                const scaleY = 1 + e * (vh / RECT_H - 1);
-
-                box.style.transform = `translate3d(0, 0, 0) scale(${scaleX.toFixed(4)}, ${scaleY.toFixed(4)})`;
-                inner.style.transform = `scale(${(1 / scaleX).toFixed(4)}, ${(1 / scaleY).toFixed(4)})`;
-
-                const bOpacity = Math.max(0, 1 - e / 0.5);
-                box.style.borderWidth = bOpacity < 0.01 ? '0px' : '2px';
-                box.style.borderColor = `rgba(0,0,0,${bOpacity.toFixed(3)})`;
-            }
-        });
-    });
+    useLenis(({ scroll }) => draw(scroll), [draw]);
 
     return (
         <section ref={sectionRef} className="relative bg-white text-black" style={{ minHeight: '320vh' }}>

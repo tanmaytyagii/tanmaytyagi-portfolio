@@ -97,38 +97,29 @@ interface SwissItemProps {
 const SwissItem = ({ value, suffix, label, description }: SwissItemProps) => {
   const [count, setCount] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
-  const hasAnimated = useRef(false);
-
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !hasAnimated.current) {
-          hasAnimated.current = true;
-          animate();
-        }
-      },
-      { threshold: 0.4 } // Swiss: intentional visibility
-    );
-
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-
-  const animate = () => {
-    const duration = 1200;
-    const startTime = performance.now();
-
-    const update = (time: number) => {
-      const progress = Math.min((time - startTime) / duration, 1);
-      setCount(Math.floor(progress * value));
-
-      if (progress < 1) {
-        requestAnimationFrame(update);
+    let frame = 0;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setCount(value);
+        return;
       }
+      const start = performance.now();
+      const update = (time: number) => {
+        const progress = Math.min((time - start) / 1200, 1);
+        setCount(Math.floor(progress * value));
+        if (progress < 1) frame = requestAnimationFrame(update);
+      };
+      frame = requestAnimationFrame(update);
+    }, { threshold: 0.4 });
+    if (ref.current) observer.observe(ref.current);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
     };
-
-    requestAnimationFrame(update);
-  };
+  }, [value]);
 
   return (
     <div ref={ref} className="flex flex-col items-start">

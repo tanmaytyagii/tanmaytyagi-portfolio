@@ -1,47 +1,44 @@
 import { motion } from "framer-motion";
 import FlowingMenu from "./FlowingMenu";
 
-const devicon = (name: string) =>
-  `https://cdn.jsdelivr.net/gh/devicons/devicon/icons/${name}/${name}-original.svg`;
-
 const skillCategories = [
   {
     link: "#",
     text: "Engineer",
     items: [
-      { name: "TypeScript", url: devicon("typescript") },
-      { name: "JavaScript", url: devicon("javascript") },
-      { name: "React", url: devicon("react") },
-      { name: "Next.js", url: "https://cdn.simpleicons.org/nextdotjs/ffffff" },
-      { name: "Tailwind CSS", url: devicon("tailwindcss") },
-      { name: "Node.js", url: devicon("nodejs") },
-      { name: "Vite", url: devicon("vitejs") },
-      { name: "Supabase", url: devicon("supabase") },
-      { name: "PostgreSQL", url: devicon("postgresql") },
-      { name: "MongoDB", url: devicon("mongodb") },
+      { name: "TypeScript", url: "/images/skills/typescript.svg" },
+      { name: "JavaScript", url: "/images/skills/javascript.svg" },
+      { name: "React", url: "/images/skills/react.svg" },
+      { name: "Next.js", url: "/images/skills/nextdotjs.svg" },
+      { name: "Tailwind CSS", url: "/images/skills/tailwindcss.svg" },
+      { name: "Node.js", url: "/images/skills/nodejs.svg" },
+      { name: "Vite", url: "/images/skills/vitejs.svg" },
+      { name: "Supabase", url: "/images/skills/supabase.svg" },
+      { name: "PostgreSQL", url: "/images/skills/postgresql.svg" },
+      { name: "MongoDB", url: "/images/skills/mongodb.svg" },
     ],
   },
   {
     link: "#",
     text: "Apply AI",
     items: [
-      { name: "Python", url: devicon("python") },
-      { name: "FastAPI", url: devicon("fastapi") },
-      { name: "Ollama", url: "https://cdn.simpleicons.org/ollama/ffffff" },
-      { name: "n8n", url: "https://cdn.simpleicons.org/n8n/EA4B71" },
-      { name: "Sentence Transformers", url: "https://cdn.simpleicons.org/huggingface/FFD21E" },
-      { name: "Streamlit", url: devicon("streamlit") },
+      { name: "Python", url: "/images/skills/python.svg" },
+      { name: "FastAPI", url: "/images/skills/fastapi.svg" },
+      { name: "Ollama", url: "/images/skills/ollama.svg" },
+      { name: "n8n", url: "/images/skills/n8n.svg" },
+      { name: "Sentence Transformers", url: "/images/skills/huggingface.svg" },
+      { name: "Streamlit", url: "/images/skills/streamlit.svg" },
     ],
   },
   {
     link: "#",
     text: "Foundations",
     items: [
-      { name: "C++", url: devicon("cplusplus") },
-      { name: "C", url: devicon("c") },
-      { name: "HTML / CSS", url: devicon("html5") },
-      { name: "Git", url: devicon("git") },
-      { name: "Postman", url: devicon("postman") },
+      { name: "C++", url: "/images/skills/cplusplus.svg" },
+      { name: "C", url: "/images/skills/c.svg" },
+      { name: "HTML / CSS", url: "/images/skills/html5.svg" },
+      { name: "Git", url: "/images/skills/git.svg" },
+      { name: "Postman", url: "/images/skills/postman.svg" },
     ],
   },
 ];

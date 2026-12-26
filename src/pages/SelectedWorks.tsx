@@ -13,9 +13,11 @@ const ScrollStackCard = ({ project, index }: ScrollStackCardProps) => {
   const cover = (
     <img
       src={`/images/work/${project.image}`}
-      className="main-image w-full h-auto object-contain"
+      className="main-image w-full object-contain"
       alt={project.title}
-      onLoad={() => window.dispatchEvent(new Event('resize'))}
+      width={1280}
+      height={800}
+      decoding="async"
     />
   );
 
@@ -79,7 +81,9 @@ const BASE_CONFIG = {
   baseScale: 0.92,
 };
 
-const SelectedWorks = () => {
+const SelectedWorks = ({ staticLayout }: { staticLayout: boolean }) => {
+  const lastRenderedScroll = useRef<number>(NaN);
+  const firstHeight = useRef(0);
   const cardsRef = useRef<HTMLElement[]>([]);
   const cardOffsetsRef = useRef<number[]>([]);
   const endOffsetRef = useRef<number>(0);
@@ -97,7 +101,7 @@ const SelectedWorks = () => {
   const textBuildRef = useRef<SVGTextElement>(null);
   const textDeliverRef = useRef<SVGTextElement>(null);
 
-  const [ready, setReady] = useState(false);
+
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -107,8 +111,8 @@ const SelectedWorks = () => {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  useLenis(({ scroll }) => {
-    if (!ready) return;
+  const renderStack = useCallback((scroll: number) => {
+    if (staticLayout) return;
 
     const cards = cardsRef.current;
     const cardOffsets = cardOffsetsRef.current;
@@ -118,7 +122,11 @@ const SelectedWorks = () => {
     if (!cards.length || !cardOffsets.length) return;
 
     const containerHeight = window.innerHeight;
-    const firstCardHeight = cards[0].offsetHeight;
+    // Outside the work section all six cards and the transition are stationary.
+    scroll = Math.max(cardOffsets[0] - containerHeight, Math.min(scroll, endElementTop + 2 * containerHeight));
+    if (scroll === lastRenderedScroll.current) return;
+    lastRenderedScroll.current = scroll;
+    const firstCardHeight = firstHeight.current;
 
     const stackPositionPx = (containerHeight - firstCardHeight) / 2;
     const scaleEndPositionPx = stackPositionPx - (BASE_CONFIG.stackPosition - BASE_CONFIG.scaleEndPosition) * containerHeight;
@@ -298,12 +306,14 @@ const SelectedWorks = () => {
         }
       }
     }
-  });
+  }, [isMobile, staticLayout]);
+
+  useLenis(({ scroll }) => renderStack(scroll), [renderStack]);
 
   const cachePositions = useCallback(() => {
-    setReady(false);
     const cards = Array.from(document.querySelectorAll('.scroll-stack-card')) as HTMLElement[];
     cardsRef.current = cards;
+    firstHeight.current = cards[0]?.offsetHeight ?? 0;
     cards.forEach(card => card.style.transform = '');
     if (voidContainerRef.current) {
       voidContainerRef.current.style.transform = '';
@@ -319,7 +329,7 @@ const SelectedWorks = () => {
           threadPathRef.current.style.strokeDasharray = `${len}`;
           threadPathRef.current.style.strokeDashoffset = `${len}`;
         }
-      } catch (e) { }
+      } catch { threadLenRef.current = 0; }
     }
 
     const scrollY = window.scrollY;
@@ -327,8 +337,9 @@ const SelectedWorks = () => {
     const endElement = document.querySelector('.scroll-stack-end') as HTMLElement;
     if (endElement) endOffsetRef.current = endElement.getBoundingClientRect().top + scrollY;
     if (stackInnerRef.current) stackInnerTopRef.current = stackInnerRef.current.getBoundingClientRect().top + scrollY;
-    setReady(true);
-  }, [isMobile]);
+    lastRenderedScroll.current = NaN;
+    renderStack(scrollY);
+  }, [isMobile, renderStack]);
 
   const calculateAndRender = useCallback(() => {
     cachePositions();
@@ -341,20 +352,34 @@ const SelectedWorks = () => {
       card.style.willChange = 'transform';
       card.style.transformOrigin = 'top center';
     });
-    const resizeObserver = new ResizeObserver(() => calculateAndRender());
+    if (staticLayout) {
+      cards.forEach(card => {
+        card.style.removeProperty('transform');
+        card.style.removeProperty('will-change');
+        card.style.removeProperty('margin-bottom');
+      });
+      voidContainerRef.current?.removeAttribute('style');
+      return;
+    }
+    let frame = 0;
+    const resizeObserver = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(calculateAndRender);
+    });
     cards.forEach((card) => resizeObserver.observe(card));
     calculateAndRender();
     const initTimer = setTimeout(calculateAndRender, 100);
     window.addEventListener('resize', calculateAndRender, { passive: true });
     return () => {
       clearTimeout(initTimer);
+      cancelAnimationFrame(frame);
       resizeObserver.disconnect();
       window.removeEventListener('resize', calculateAndRender);
     };
-  }, [calculateAndRender]);
+  }, [calculateAndRender, staticLayout]);
 
   return (
-    <section className="min-h-screen bg-black text-white font-sans relative">
+    <section className={`min-h-screen bg-black text-white font-sans relative ${staticLayout ? "static-work" : ""}`}>
       <div className="w-full h-[25vh] md:h-[25vh] lg:h-[70vh] border-b border-white/20 overflow-hidden flex items-center relative z-10 bg-black">
         <div className="marquee-selected-works">
           <div className="marquee-selected-works__track">

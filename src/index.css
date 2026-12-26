@@ -171,3 +171,25 @@
     @apply italic;
   }
 }
+/* Leave room for the fixed header when sections exceed a short viewport. */
+#about > section {
+  height: auto;
+  min-height: 100svh;
+  padding-block: 6rem 3rem;
+}
+@media (max-height: 540px) {
+  section:has(.cta-ring), footer {
+    height: auto;
+    min-height: 100svh;
+    padding-top: 6rem;
+  }
+  div:has(> div > footer) {
+    height: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta-ring, .animate-ping, .marquee-selected-works__track, .border-gradient-full {
+    animation: none !important;
+  }
+  #about [style] { opacity: 1 !important; transform: none !important; }
+}

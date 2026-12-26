@@ -291,8 +291,19 @@
     padding: 1rem !important;
   }
 }
-@media (max-width: 480px) and (max-height: 720px) {
+@media (max-width: 768px) {
   .scroll-stack-card {
     max-height: none;
   }
+}
+
+.static-work .scroll-stack-card {
+  max-height: none;
+}
+.static-work .scroll-stack-inner {
+  padding-block: 2rem;
+}
+.static-work .scroll-stack-end,
+.static-work .kinetic-wheel {
+  display: none !important;
 }

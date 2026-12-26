@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
+import { useLenis } from "lenis/react";
 import { primaryLinks, profile } from "@/lib/portfolio";
 
 interface NavItem {
@@ -66,19 +67,35 @@ const socialVariants: Variants = {
 const Navigation = () => {
   const [open, setOpen] = useState(false);
 
+  const toggle = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const lenis = useLenis();
+
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = "hidden";
-      document.body.style.touchAction = "none"; // Critical for iOS Safari
-    } else {
-      document.body.style.overflow = "";
-      document.body.style.touchAction = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-      document.body.style.touchAction = "";
+    if (!open) return;
+    lenis?.stop();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggle.current?.focus({ preventScroll: true });
+      }
+      if (event.key !== "Tab") return;
+      const links = panel.current?.querySelectorAll<HTMLAnchorElement>("a[href]");
+      const last = links?.[links.length - 1];
+      if (event.shiftKey && document.activeElement === toggle.current) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        toggle.current?.focus();
+      }
     };
-  }, [open]);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      lenis?.start();
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, lenis]);
 
   const handleNavClick = () => {
     setOpen(false);
@@ -92,7 +109,8 @@ const Navigation = () => {
         style={{ transform: "translateZ(0)", willChange: "transform" }}
       >
         <button
-          onClick={() => setOpen((v) => !v)}
+          ref={toggle}
+          onClick={() => { toggle.current?.focus({ preventScroll: true }); setOpen((v) => !v); }}
           className="flex flex-col items-center justify-center gap-[5px] w-14 h-14 md:w-16 md:h-16 rounded-full bg-black transition-colors duration-300 relative"
           style={{
             boxShadow: "0 0 0 1px rgba(255, 255, 255, 0.6)",
@@ -129,11 +147,14 @@ const Navigation = () => {
         {open && (
           <motion.div
             key="menu"
+            ref={panel}
+            data-lenis-prevent
+            aria-label="Site menu"
             variants={overlayVariants}
             initial="closed"
             animate="open"
             exit="closed"
-            className="fixed inset-0 z-[100] bg-black flex flex-col justify-between px-8 md:px-16 pt-16 pb-10 md:pt-20 md:pb-14"
+            className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-black flex flex-col justify-between px-8 md:px-16 pt-16 pb-10 md:pt-20 md:pb-14"
           >
             {/* Socials row */}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-4 pt-10 md:pt-0">
@@ -191,7 +212,7 @@ const Navigation = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1, transition: { delay: 1.2, duration: 0.8 } }}
               exit={{ opacity: 0, transition: { duration: 0.6 } }}
-              className="text-xs text-white/20 font-mono tracking-widest mt-8 md:mt-0 md:self-end"
+              className="text-xs text-white/65 font-mono tracking-widest mt-8 md:mt-0 md:self-end"
             >
               © {new Date().getFullYear()} {profile.name.toUpperCase()}
             </motion.p>

@@ -47,7 +47,6 @@ const ScrollStack: React.FC<ScrollStackProps> = ({
   const animationFrameRef = useRef<number | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
   const cardsRef = useRef<HTMLElement[]>([]);
-  const lastTransformsRef = useRef(new Map<number, any>());
   const isUpdatingRef = useRef(false);
 
   const calculateProgress = useCallback((scrollTop: number, start: number, end: number) => {
@@ -129,7 +128,7 @@ const ScrollStack: React.FC<ScrollStackProps> = ({
     });
 
     isUpdatingRef.current = false;
-  }, [itemScale, itemStackDistance, stackPosition, scaleEndPosition, baseScale, useWindowScroll, getScrollData, getElementOffset]);
+  }, [itemScale, itemStackDistance, stackPosition, scaleEndPosition, baseScale, useWindowScroll, getScrollData, getElementOffset, calculateProgress, parsePercentage]);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
